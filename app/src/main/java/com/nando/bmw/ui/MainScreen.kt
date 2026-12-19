@@ -57,6 +57,7 @@ fun MainScreen(
     onStatsChange: (Boolean) -> Unit,
     showStatsNotice: Boolean,
     onStatsNoticeClosed: () -> Unit,
+    withBtPermission: (() -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -133,22 +134,8 @@ fun MainScreen(
             UpdateState.None -> Unit
         }
 
-        // Diagnosis (se completará con el log de la moto)
-        Card(
-            colors = CardDefaults.cardColors(containerColor = NbColors.Superficie),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Diagnosis", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Conexión con la interfaz OBD, centralitas, valores y averías: en preparación.",
-                    color = NbColors.TextoSec, fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(10.dp))
-                Button(onClick = {}, enabled = false) { Text("Conectar interfaz") }
-            }
-        }
+        // Diagnosis
+        DiagPanel(withBtPermission)
 
         // Ajustes
         Card(

@@ -1,6 +1,12 @@
 package com.nando.bmw
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,6 +29,32 @@ import com.nando.bmw.update.Updater
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private var afterPermission: (() -> Unit)? = null
+
+    private val btPermissions: Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result.values.all { it }) afterPermission?.invoke()
+        else Toast.makeText(this, "Sin permiso de Bluetooth no se puede conectar con la interfaz", Toast.LENGTH_LONG).show()
+        afterPermission = null
+    }
+
+    /** Ejecuta [action] cuando haya permisos de Bluetooth (los pide si hace falta). */
+    private fun withBtPermission(action: () -> Unit) {
+        val missing = btPermissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) action() else {
+            afterPermission = action
+            permissionLauncher.launch(missing.toTypedArray())
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -74,6 +106,7 @@ class MainActivity : ComponentActivity() {
                             Stats.noticePending = false
                             showNotice = false
                         },
+                        withBtPermission = ::withBtPermission,
                         modifier = Modifier.padding(padding),
                     )
                 }
