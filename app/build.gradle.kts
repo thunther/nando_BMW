@@ -1,0 +1,89 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// ── Versión ────────────────────────────────────────────────────────────────
+// En GitHub Actions la versión sale de la etiqueta (v1.2.3 → 1.2.3).
+// En local se usa 0.1.0 salvo que pases -PappVersionName=x.y.z
+val appVersionName: String = providers.gradleProperty("appVersionName").orNull ?: "0.1.0"
+val appVersionCode: Int = appVersionName.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+    .let { p -> (p.getOrElse(0) { 0 } * 10000) + (p.getOrElse(1) { 0 } * 100) + p.getOrElse(2) { 0 } }
+    .coerceAtLeast(1)
+
+// ── Secretos (variables de entorno en CI; vacíos en local) ─────────────────
+fun env(name: String): String = System.getenv(name) ?: ""
+fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+val githubRepo = env("GITHUB_REPOSITORY").ifEmpty { "TU_USUARIO/nando_BMW" }
+
+android {
+    namespace = "com.nando.bmw"
+    compileSdk {
+        version = release(37)
+    }
+
+    defaultConfig {
+        applicationId = "com.nando.bmw"
+        minSdk = 24
+        targetSdk = 37
+        versionCode = appVersionCode
+        versionName = appVersionName
+
+        buildConfigField("String", "GITHUB_REPO", quoted(githubRepo))
+        // La clave de Aptabase no es secreta (va dentro de cualquier APK); el secreto APTABASE_KEY la sustituye si existe
+        buildConfigField("String", "APTABASE_KEY", quoted(env("APTABASE_KEY").ifEmpty { "A-EU-5703448236" }))
+        buildConfigField("String", "STATS_URL", quoted(env("STATS_URL")))
+        buildConfigField("String", "STATS_TOKEN", quoted(env("STATS_TOKEN")))
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        val ksPath = env("KEYSTORE_PATH")
+        if (ksPath.isNotEmpty() && file(ksPath).exists()) {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = env("KEYSTORE_PASSWORD")
+                keyAlias = env("KEY_ALIAS")
+                keyPassword = env("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            optimization {
+                enable = true
+                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+            }
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}

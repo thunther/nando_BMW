@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta nando_BMW -->
+<resources>
+    <color name="nb_fondo">#0C0E11</color>
+    <color name="nb_superficie">#1A1E23</color>
+    <color name="nb_pista">#2E343C</color>
+    <color name="nb_ambar">#FF8A00</color>
+    <color name="nb_rojo">#E53935</color>
+    <color name="nb_texto">#E8EAED</color>
+    <color name="nb_texto_sec">#9AA3AD</color>
+    <color name="nb_ok">#43A047</color>
+</resources>

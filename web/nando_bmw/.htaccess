@@ -1,0 +1,4 @@
+# Bloquear acceso directo a la configuración y a la base de datos
+<FilesMatch "^(config\.php)$">
+    Require all denied
+</FilesMatch>
