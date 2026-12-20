@@ -58,7 +58,22 @@ object Profiles {
     )
 
     val all = listOf(K83)
-    fun byCode(code: String?) = all.firstOrNull { it.code == code } ?: K83
+
+    /** Perfil del modelo detectado; si no hay perfil propio, uno genérico que prueba todas las direcciones conocidas. */
+    fun forSeries(series: String?): BikeProfile =
+        all.firstOrNull { it.code == series } ?: generic(series)
+
+    private fun generic(series: String?): BikeProfile {
+        val known = all.flatMap { it.ecus }.distinctBy { it.address }
+        val extra = extraScan.filter { a -> known.none { it.address == a } }
+            .map { EcuDef(it, "?%02X".format(it), "Centralita 0x%02X".format(it)) }
+        return BikeProfile(
+            code = series ?: "?",
+            model = if (series != null) "BMW $series (sin perfil propio)" else "Modelo no detectado",
+            ecus = (known + extra).sortedBy { it.address },
+            live = emptyList(),
+        )
+    }
 
     /** Direcciones que se prueban además de las del perfil, para descubrir centralitas en otros modelos. */
     val extraScan = listOf(0x0E, 0x15, 0x20, 0x22, 0x2C, 0x38, 0x41, 0x56, 0x5C, 0x63, 0x68, 0x6A, 0x6C, 0x7A)

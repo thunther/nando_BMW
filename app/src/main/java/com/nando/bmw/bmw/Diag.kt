@@ -57,6 +57,7 @@ object Diag {
     var error by mutableStateOf<String?>(null); private set
     var scanning by mutableStateOf(false); private set
     var profile by mutableStateOf(Profiles.K83)
+    var ident by mutableStateOf<BikeIdent?>(null); private set
     val ecus = mutableStateListOf<EcuState>()
     val live = mutableStateListOf<LiveValue>()
     var liveRaw by mutableStateOf<String?>(null); private set
@@ -77,6 +78,8 @@ object Diag {
                 adapter = info; deviceName = device.name
                 battery = e.batteryVoltage()
                 conn = ConnState.CONNECTED
+                status = "Identificando la moto…"
+                identify()
                 status = "Conectado"
                 Stats.track("conectado", mapOf("chip" to (info.stnChip ?: info.elmVersion)))
             } catch (ex: Exception) {
@@ -88,10 +91,32 @@ object Diag {
         }
     }
 
+    /** Lee serie, código de tipo y fecha (orden de fabricación del motor) y busca el VIN. */
+    private suspend fun identify() {
+        val u = uds ?: return
+        busy.withLock {
+            try {
+                u.selectEcu(0x12)
+                val fa = u.readDid(0x3F06)?.let { BikeIdentDecoder.decodeFa(it) }
+                var vin: String? = null
+                for (addr in listOf(0x12, 0x60, 0x72, 0x29)) {
+                    if (addr != 0x12) u.selectEcu(addr)
+                    vin = u.readDid(0xF190)?.let { BikeIdentDecoder.cleanVin(it) }
+                    if (vin != null) break
+                }
+                ident = BikeIdent(fa?.first, fa?.second, fa?.third, vin)
+                profile = Profiles.forSeries(fa?.first)
+            } catch (ex: Exception) {
+                ident = null
+            }
+        }
+    }
+
     fun disconnect() {
         stopLive()
         spp?.close(); spp = null; elm = null; uds = null
         conn = ConnState.DISCONNECTED; adapter = null; status = null
+        ident = null
         ecus.clear()
     }
 
@@ -129,9 +154,9 @@ object Diag {
                     status = "${found.size} centralitas · ${found.sumOf { it.dtcs?.size ?: 0 }} averías"
                     Stats.reportBike(
                         BikeScan(
-                            vinModelPart = null,
+                            vinModelPart = ident?.vinModelPart,
                             modelName = "${profile.model} (${profile.code})",
-                            modelYear = null,
+                            modelYear = ident?.buildDate,
                             ecus = found.map { EcuInfo(address = it.def.address, name = it.def.name, swVersion = it.idHex, hwVersion = null, dtcCount = it.dtcs?.size) },
                         )
                     )

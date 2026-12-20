@@ -92,7 +92,13 @@ fun DiagPanel(withBtPermission: (() -> Unit) -> Unit) {
                     val a = Diag.adapter
                     Text("${Diag.deviceName} · ${a?.stnChip ?: a?.elmVersion ?: ""}", fontSize = 14.sp)
                     Diag.battery?.let { Text("Batería: %.1f V".format(it), color = NbColors.TextoSec, fontSize = 13.sp) }
-                    Text("Modelo: ${Diag.profile.model} (${Diag.profile.code})", color = NbColors.TextoSec, fontSize = 13.sp)
+                    val id = Diag.ident
+                    Text(
+                        "Modelo: ${Diag.profile.model} (" +
+                            listOfNotNull(id?.series ?: Diag.profile.code, id?.typeCode?.let { "tipo $it" }, id?.buildDate).joinToString(" · ") + ")",
+                        color = NbColors.TextoSec, fontSize = 13.sp,
+                    )
+                    id?.vin?.let { Text("Bastidor: $it", color = NbColors.TextoSec, fontSize = 13.sp, fontFamily = FontFamily.Monospace) }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { showLive = false; Diag.scan() }, enabled = !Diag.scanning) { Text("Escanear") }
