@@ -53,9 +53,10 @@ android {
 
     buildTypes {
         release {
+            // R8 desactivado: con "packageScope" (de la plantilla) rompía el arranque
+            // (IllegalAccessError en kotlin.collections). El APK queda algo más grande, sin más efecto.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
