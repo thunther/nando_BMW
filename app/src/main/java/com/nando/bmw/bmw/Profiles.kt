@@ -31,24 +31,27 @@ object Profiles {
         code = "K83",
         model = "F 900 R",
         ecus = listOf(
+            // Direcciones confirmadas con los logs y capturas de MotoScan (20/12/2026)
             EcuDef(0x12, "MOT", "Motor (DME Bosch ME17.2.42)"),
-            EcuDef(0x72, "BCO", "Body-Controller Light"),
-            EcuDef(0x15, "?15", "Centralita 0x15"),
-            EcuDef(0x20, "?20", "Centralita 0x20"),
+            EcuDef(0x29, "ABS", "ABS integral (Bosch)"),
             EcuDef(0x39, "ESA", "Suspensión semiactiva (ESA)"),
             EcuDef(0x40, "SLZ", "Keyless (sin llave)"),
-            // Responde en el log de MotoScan completo (ID 0F9095, proveedor D0, fab. 13.09.2025).
-            EcuDef(0x61, "KOMBI", "Cuadro de instrumentos (KOMBI)"),
+            EcuDef(0x60, "KOMBI", "Cuadro de instrumentos (KOMBI)"),
+            EcuDef(0x61, "TPM", "Módulo telemático 4G (TPM)"),
+            EcuDef(0x72, "BCO", "Body-Controller Light"),
         ),
         live = listOf(
             LiveBlock(
                 ecu = 0x12, did = 0x6400,
                 params = listOf(
-                    // MotoScan mostró 15,55 °C en aire y refrigerante con 0x0137 en ambas posiciones.
-                    // Falta saber cuál de las dos es cada una: se confirmará con el motor en marcha.
-                    LiveParam("Temperatura A (aire/refrigerante)", "°C", 0, signed = true, convert = { it * 0.05 }, decimals = 2),
-                    LiveParam("Temperatura B (aire/refrigerante)", "°C", 4, signed = true, convert = { it * 0.05 }, decimals = 2),
-                    LiveParam("Tensión batería (motor)", "V", 2, convert = { it / 256.0 }, decimals = 2),
+                    // Descifrado con el log del 20/12/2026 (motor arrancado y calentando).
+                    // Refrigerante confirmado: 51,35 °C en la app = 51 °C en el cuadro de la moto.
+                    // palabra 0 sube despacio (aire), palabra 2 sube rápido (refrigerante);
+                    // las palabras 1 y 3 son la lectura en bruto de esos mismos sensores.
+                    LiveParam("Temperatura aire de admisión", "°C", 0, signed = true, convert = { it * 0.05 }, decimals = 1),
+                    LiveParam("Temperatura refrigerante", "°C", 4, signed = true, convert = { it * 0.05 }, decimals = 1),
+                    // Sube a escalones (17 → 18 → 19 → 21 °C) con retraso respecto al refrigerante: probablemente el aceite.
+                    LiveParam("Temperatura aceite (por confirmar)", "°C", 12, signed = true, convert = { it * 0.05 }, decimals = 0),
                 ),
             ),
         ),
@@ -58,7 +61,7 @@ object Profiles {
     fun byCode(code: String?) = all.firstOrNull { it.code == code } ?: K83
 
     /** Direcciones que se prueban además de las del perfil, para descubrir centralitas en otros modelos. */
-    val extraScan = listOf(0x22, 0x29, 0x2C, 0x5C, 0x56, 0x60, 0x63, 0x68, 0x6A, 0x6C, 0x7A)
+    val extraScan = listOf(0x0E, 0x15, 0x20, 0x22, 0x2C, 0x38, 0x41, 0x56, 0x5C, 0x63, 0x68, 0x6A, 0x6C, 0x7A)
 }
 
 /** Textos de averías conocidas. Se irá ampliando con los logs. */

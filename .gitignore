@@ -18,3 +18,7 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+
+# Logs y capturas de diagnosis (contienen datos personales del móvil)
+*.zip
+crash.txt

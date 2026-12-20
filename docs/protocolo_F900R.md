@@ -45,9 +45,11 @@ Los comandos `STxxx` son exclusivos de los chips STN (vLinker, OBDLink). Para in
 | 0x39 Semiaktives Fahrwerk (ESA) · Temic | sí | 0F8500 | 000024 | 2025-11-07 | `0001366790` | ninguna |
 | 0x40 Keyless (Schlüsselloses Zugangssystem 3) · Huf | sí | 0F8650 | 000087 | 2025-11-07 | binario 0306000004030104 0506 | **1: 80402B "Bloqueo eléctrico del manillar", estado 6C** |
 
-| 0x61 Cuadro de instrumentos (KOMBI) | sí | 0F9095 | 0000D0 | 2025-09-13 | `6125020921` | — |
+| 0x61 Módulo telemático 4G (TPM) | sí | 0F9095 | 0000D0 | 2025-09-13 | `6125020921` | — |
+| 0x60 Cuadro de instrumentos (Instrumentenkombi B 2) | sí | 0F9082 | 000008 Bosch | — | `303030` | — |
+| 0x29 ABS integral (ABS Vollintegral) | sí | 0F8350 | 000008 Bosch | 2025-10-01 | `2510010806` | — |
 
-Orden de escaneo de MotoScan Lite: 12 → 72 → 15 → 20 → 39 → 40. MotoScan completo prueba además 5C, 22, 29, 2C y 61; solo responde 0x61.
+Orden de escaneo de MotoScan Lite: 12 → 72 → 15 → 20 → 39 → 40. MotoScan completo prueba 39, 20, 15, 12, 60, 0E, 38, 41, 72, 5C, 29, 2C y 61. Responden: 12, 29, 39, 60, 61, 72 (y 0x40 en el escaneo de la Lite).
 
 ## Borrado de averías (confirmado con nando_BMW, 20/12/2026)
 
@@ -76,11 +78,19 @@ En este log **no hay borrado de averías** (servicio `14`).
 
 ## 5. Bloque 226400 (motor, en vivo)
 
-Ejemplo: `62 6400 | 0137 0C07 0137 0F2D 7FFE 1386 0140 0488 0078 7FFE`
-Valores de 16 bits que cambian: 0137/0136, 0C04–0C07, 0F2C–0F2E, 0140/0154. `7FFE` = sin dato.
-MotoScan mostraba 15,55 °C en aire de admisión y en refrigerante a la vez:
-- **bytes 0-1 y 4-5** (`0137` = 311): **temperatura = valor × 0,05 °C** → 15,55 °C (aire de admisión y refrigerante; falta saber cuál es cuál, lo dirá el motor en marcha)
-- bytes 2-3 (`0C07` = 3079): probablemente tensión de batería = valor / 256 → 12,03 V (ATRV marcaba 12,0 V)
-- `0F2D`, `1386`, `0140`/`0154`, `0488`, `0078`: por identificar (aceite, presión, etc.)
+Diez palabras de 16 bits. Descifrado con el log del 20/12/2026 (arranque en frío y motor calentando):
+
+| Palabra (offset) | Significado | Fórmula | Ejemplo |
+|---|---|---|---|
+| 0 (0) | Temperatura aire de admisión | × 0,05 °C | 310 → 15,5 °C; sube despacio |
+| 1 (2) | Aire de admisión, lectura en bruto del sensor | — | baja cuando sube la temperatura |
+| 2 (4) | Temperatura refrigerante (**confirmada**: 51,35 °C = 51 °C en el cuadro) | × 0,05 °C | 312 → 15,6 °C; 1054 → 52,7 °C en 3 min |
+| 3 (6) | Refrigerante, lectura en bruto del sensor | — | 3881 → 2113 |
+| 4 (8) | sin dato (`7FFE`) | | |
+| 5 (10) | constante 4998 (¿presión ambiente ×0,2 hPa = 999,6?) | | |
+| 6 (12) | probablemente temperatura de aceite | × 0,05 °C | 340 → 420 (17 → 21 °C, a escalones) |
+| 7 (14) | constante 1160 | | |
+| 8 (16) | constante 120 | | |
+| 9 (18) | sin dato (`7FFE`) | | |
 
 En el log **no hay escrituras de codificación** (servicio `2E`): el cambio "3 → 5 Steps" del Body-Controller no llegó a enviarse.
