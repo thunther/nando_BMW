@@ -213,6 +213,7 @@ object Diag {
         "8" -> "Bosch"
         "24" -> "Temic"
         "87" -> "Huf"
+        "D0" -> "Proveedor D0"
         else -> "Proveedor ${b.hex()}"
     }
 

@@ -37,6 +37,8 @@ object Profiles {
             EcuDef(0x20, "?20", "Centralita 0x20"),
             EcuDef(0x39, "ESA", "Suspensión semiactiva (ESA)"),
             EcuDef(0x40, "SLZ", "Keyless (sin llave)"),
+            // Responde en el log de MotoScan completo (ID 0F9095, proveedor D0, fab. 13.09.2025).
+            EcuDef(0x61, "KOMBI", "Cuadro de instrumentos (KOMBI)"),
         ),
         live = listOf(
             LiveBlock(
@@ -56,7 +58,7 @@ object Profiles {
     fun byCode(code: String?) = all.firstOrNull { it.code == code } ?: K83
 
     /** Direcciones que se prueban además de las del perfil, para descubrir centralitas en otros modelos. */
-    val extraScan = listOf(0x29, 0x56, 0x60, 0x63, 0x68, 0x6A, 0x6C, 0x7A)
+    val extraScan = listOf(0x22, 0x29, 0x2C, 0x5C, 0x56, 0x60, 0x63, 0x68, 0x6A, 0x6C, 0x7A)
 }
 
 /** Textos de averías conocidas. Se irá ampliando con los logs. */

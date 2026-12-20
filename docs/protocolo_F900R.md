@@ -45,7 +45,13 @@ Los comandos `STxxx` son exclusivos de los chips STN (vLinker, OBDLink). Para in
 | 0x39 Semiaktives Fahrwerk (ESA) · Temic | sí | 0F8500 | 000024 | 2025-11-07 | `0001366790` | ninguna |
 | 0x40 Keyless (Schlüsselloses Zugangssystem 3) · Huf | sí | 0F8650 | 000087 | 2025-11-07 | binario 0306000004030104 0506 | **1: 80402B "Bloqueo eléctrico del manillar", estado 6C** |
 
-Orden de escaneo de MotoScan: 12 → 72 → 15 → 20 → 39 → 40.
+| 0x61 Cuadro de instrumentos (KOMBI) | sí | 0F9095 | 0000D0 | 2025-09-13 | `6125020921` | — |
+
+Orden de escaneo de MotoScan Lite: 12 → 72 → 15 → 20 → 39 → 40. MotoScan completo prueba además 5C, 22, 29, 2C y 61; solo responde 0x61.
+
+## Borrado de averías (confirmado con nando_BMW, 20/12/2026)
+
+`14FFFFFF` en 0x40 → `7F 14 78` (pendiente) → `54` (OK). Después `19020C` → `59027F` sin averías: 80402B borrada.
 Nombres confirmados con las capturas de MotoScan (modelo K83, tipo 0K81, fecha 07/2025).
 Proveedores F18A: 000008 = Bosch, 000024 = Temic, 000087 = Huf.
 
