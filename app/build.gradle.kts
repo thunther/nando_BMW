@@ -40,6 +40,7 @@ android {
     }
 
     signingConfigs {
+        // GitHub: keystore propio de nando_BMW (secretos KEYSTORE_*)
         val ksPath = env("KEYSTORE_PATH")
         if (ksPath.isNotEmpty() && file(ksPath).exists()) {
             create("release") {
@@ -47,6 +48,16 @@ android {
                 storePassword = env("KEYSTORE_PASSWORD")
                 keyAlias = env("KEY_ALIAS")
                 keyPassword = env("KEY_PASSWORD")
+            }
+        }
+        // Google Play: clave de subida compartida con tus otras apps (secretos PLAY_KEYSTORE_*)
+        val playPath = env("PLAY_KEYSTORE_PATH")
+        if (playPath.isNotEmpty() && file(playPath).exists()) {
+            create("play") {
+                storeFile = file(playPath)
+                storePassword = env("PLAY_KEYSTORE_PASSWORD")
+                keyAlias = env("PLAY_KEY_ALIAS")
+                keyPassword = env("PLAY_KEY_PASSWORD")
             }
         }
     }
@@ -61,6 +72,7 @@ android {
             dimension = "canal"
             buildConfigField("boolean", "SELF_UPDATE", "true")
             buildConfigField("String", "BRAND", "\"_BMW\"")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         create("play") {
             dimension = "canal"
@@ -69,6 +81,7 @@ android {
             buildConfigField("boolean", "SELF_UPDATE", "false")
             // Google Play no admite marcas ajenas en el nombre: allí la app es "nando_Moto Diag"
             buildConfigField("String", "BRAND", "\"_Moto\"")
+            signingConfig = signingConfigs.findByName("play") ?: signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -79,7 +92,7 @@ android {
             optimization {
                 enable = false
             }
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // La firma la pone cada canal (productFlavors)
         }
     }
     compileOptions {
