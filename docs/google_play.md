@@ -10,7 +10,7 @@
 | Firma | keystore `nando_bmw.jks` | keystore `nando_bmw.jks` como **clave de subida**; Google firma con su clave (Play App Signing) |
 | Dónde sale | Release pública del repositorio | Artefacto `nando_BMW-x.y.z-play` de la ejecución en Actions |
 
-Mismo paquete (`com.nando.bmw`) en las dos: quien tenga instalada la de GitHub tendrá que desinstalarla antes de instalar la de Play (las firmas no coinciden).
+Paquetes distintos: GitHub `com.nando.bmw`, Play `com.nando.motodiag`. Se pueden tener las dos instaladas a la vez.
 
 ## 2. Ficha de la tienda
 
@@ -55,7 +55,6 @@ Mismo paquete (`com.nando.bmw`) en las dos: quien tenga instalada la de GitHub t
 - El usuario puede pedir que se eliminen: **sí** (contacto en la política de privacidad).
 - Tipos de datos recogidos:
   - **Actividad en la app → Interacciones con la app**: eventos de uso (app abierta, conexión, escaneo, borrado). Opcional. Analítica.
-  - **Información y rendimiento de la app → Diagnósticos**: versión de la app y de Android, modelo de móvil. Opcional. Analítica.
   - **Identificadores del dispositivo u otros**: identificador aleatorio de instalación (no ligado a la persona). Opcional. Analítica.
   - Modelo de moto y centralitas escaneadas: no es dato personal del usuario; se declara dentro de "Interacciones con la app".
 - Ubicación: **no se recoge**. El permiso de ubicación solo existe en Android 11 o anterior porque el sistema lo exige para usar Bluetooth.
@@ -69,7 +68,13 @@ Mismo paquete (`com.nando.bmw`) en las dos: quien tenga instalada la de GitHub t
 - **App de noticias / gobierno / salud / financiera**: no.
 - **Política de privacidad**: URL pública (ver `privacidad.html`).
 
-## 5. Pasos en Play Console
+## 5. Estado en Play Console (21/12/2026)
+
+Hecho (guardado, sin enviar a revisión): app creada (`com.nando.motodiag`), política de privacidad, anuncios (no), acceso (sin login; requiere moto e interfaz OBD), ID de publicidad (no), app gubernamental (no), funciones financieras (no), salud (no), público objetivo (18+), seguridad de los datos (interacciones + ID de instalación, opcionales, análisis, cifrado), categoría Coches y vehículos, contacto, textos de la ficha.
+
+Pendiente: cuestionario de clasificación de contenido (acepta los términos de IARC), icono, gráfico destacado y capturas, AAB `com.nando.motodiag` (v0.1.6 o posterior), pista de prueba cerrada con 12 testers y países.
+
+## 6. Pasos en Play Console
 
 1. Crear la app: nombre, idioma predeterminado español (España), tipo **Aplicación**, **Gratuita**.
 2. Completar "Configura tu aplicación" con las respuestas de arriba.
@@ -78,7 +83,7 @@ Mismo paquete (`com.nando.bmw`) en las dos: quien tenga instalada la de GitHub t
 5. Subir el AAB (`nando_BMW-x.y.z-play.aab`) a la pista de prueba cerrada, aceptar Play App Signing, añadir testers y enviar a revisión.
 6. Tras los 14 días: solicitar acceso a producción y publicar.
 
-## 6. Nota sobre la marca BMW
+## 7. Nota sobre la marca BMW
 
 Las políticas de Google Play sobre suplantación y propiedad intelectual no permiten usar marcas ajenas en el nombre o el icono de forma que parezca una app oficial. "nando_BMW" tiene muchas papeletas de ser rechazado. Opciones habituales:
 - Nombre sin la marca (p. ej. "nando_Moto Diag") y mencionar "para motos BMW" solo en la descripción, como dato de compatibilidad.

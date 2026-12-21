@@ -64,6 +64,8 @@ android {
         }
         create("play") {
             dimension = "canal"
+            // Paquete propio en Play: sin la marca y sin chocar con la versión de GitHub
+            applicationId = "com.nando.motodiag"
             buildConfigField("boolean", "SELF_UPDATE", "false")
             // Google Play no admite marcas ajenas en el nombre: allí la app es "nando_Moto Diag"
             buildConfigField("String", "BRAND", "\"_Moto\"")
