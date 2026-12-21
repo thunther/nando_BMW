@@ -87,7 +87,7 @@ fun MainScreen(
                 Text(
                     buildAnnotatedString {
                         append("nando")
-                        withStyle(SpanStyle(color = NbColors.Ambar)) { append("_BMW") }
+                        withStyle(SpanStyle(color = NbColors.Ambar)) { append(com.nando.bmw.BuildConfig.BRAND) }
                     },
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Black,

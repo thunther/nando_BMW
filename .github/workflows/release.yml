@@ -51,8 +51,9 @@ jobs:
           STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease -PappVersionName=${{ steps.ver.outputs.name }} --no-configuration-cache
-          cp app/build/outputs/apk/release/app-release.apk "nando_BMW-${{ steps.ver.outputs.name }}.apk"
+          ./gradlew assembleGithubRelease bundlePlayRelease -PappVersionName=${{ steps.ver.outputs.name }} --no-configuration-cache
+          cp app/build/outputs/apk/github/release/app-github-release.apk "nando_BMW-${{ steps.ver.outputs.name }}.apk"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "nando_BMW-${{ steps.ver.outputs.name }}-play.aab"
 
       - name: Publicar release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -60,6 +61,14 @@ jobs:
         with:
           files: nando_BMW-${{ steps.ver.outputs.name }}.apk
           generate_release_notes: true
+
+      # El AAB para Google Play se guarda como artefacto del workflow (no en la release pública):
+      # descárgalo desde la ejecución en Actions y súbelo a Play Console.
+      - name: Guardar AAB para Google Play
+        uses: actions/upload-artifact@v4
+        with:
+          name: nando_BMW-${{ steps.ver.outputs.name }}-play
+          path: nando_BMW-*-play.aab
 
       - name: Guardar APK (lanzamiento manual)
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}

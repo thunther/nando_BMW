@@ -69,7 +69,8 @@ class MainActivity : ComponentActivity() {
                 var showNotice by remember { mutableStateOf(Stats.noticePending) }
 
                 LaunchedEffect(Unit) {
-                    Updater.check()?.let { update = UpdateState.Available(it) }
+                    // En Google Play las actualizaciones las gestiona la propia tienda
+                    if (BuildConfig.SELF_UPDATE) Updater.check()?.let { update = UpdateState.Available(it) }
                 }
 
                 Scaffold(modifier = Modifier.fillMaxSize(), containerColor = NbColors.Fondo) { padding ->

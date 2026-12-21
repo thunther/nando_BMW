@@ -51,6 +51,25 @@ android {
         }
     }
 
+    // Dos canales de distribución:
+    //  - github: APK con autoactualización desde GitHub Releases
+    //  - play:   AAB para Google Play (Play no permite que la app se actualice sola
+    //            ni el permiso REQUEST_INSTALL_PACKAGES)
+    flavorDimensions += "canal"
+    productFlavors {
+        create("github") {
+            dimension = "canal"
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("String", "BRAND", "\"_BMW\"")
+        }
+        create("play") {
+            dimension = "canal"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+            // Google Play no admite marcas ajenas en el nombre: allí la app es "nando_Moto Diag"
+            buildConfigField("String", "BRAND", "\"_Moto\"")
+        }
+    }
+
     buildTypes {
         release {
             // R8 desactivado: con "packageScope" (de la plantilla) rompía el arranque

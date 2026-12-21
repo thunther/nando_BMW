@@ -1,0 +1,4 @@
+<resources>
+    <!-- Nombre en Google Play (sin la marca BMW) -->
+    <string name="app_name">nando_Moto Diag</string>
+</resources>
