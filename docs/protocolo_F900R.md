@@ -94,3 +94,30 @@ Diez palabras de 16 bits. Descifrado con el log del 20/12/2026 (arranque en frí
 | 9 (18) | sin dato (`7FFE`) | | |
 
 En el log **no hay escrituras de codificación** (servicio `2E`): el cambio "3 → 5 Steps" del Body-Controller no llegó a enviarse.
+
+## 6. Log de BimmerCode (28/12/2026, solo lectura)
+
+BimmerCode usa comandos propios del vLinker (`VT SET_HD 6F1-XX,6XX-F1,FF`, `VT SET_CAN B,E1,01,HS_CAN`…), pero los servicios UDS son los mismos.
+
+- **VIN**: `22F190` en el **motor (0x12)** devuelve el bastidor completo (17 caracteres; posiciones 4-7 = `0K81`, código de tipo). La app ya lo busca primero ahí.
+- `223F06` (motor): orden de fabricación (igual que en MotoScan). `22100B`: `K001-25-7-505`.
+- `22F101` en 0x60 (cuadro) y 0x72 (Body-Controller): SVK, versiones de software.
+- `2240C6`, `22402B` (motor) → `7F2231`: no soportados en la F900R.
+- **Codificación del Body-Controller (0x72)**: bloques `223000`–`223007` (252, 252, 226, 243, 226, 135, 8 y 132 bytes). No hubo escrituras (`2E`).
+
+### Bloque 223001: puños calefactables (CONFIRMADO)
+
+Comparando el log del 19/12 (3 niveles) con el del 28/12 (5 niveles), solo cambian estos bytes (offset sobre los datos, sin `62 30 01`):
+
+| Offset | 19/12 (3 niveles) | 28/12 (5 niveles) | Significado |
+|---|---|---|---|
+| 69 | `03` | `05` | Número de niveles de los puños |
+| 70–71 | `23 23` | `23 23` | Nivel 1, izquierdo/derecho: 35 % |
+| 72–73 | `37 37` | `28 28` | Nivel 2: 55 % → 40 % |
+| 74–75 | `64 64` | `32 32` | Nivel 3: 100 % → 50 % |
+| 76–77 | `41 41` | `41 41` | Nivel 4: 65 % |
+| 78–79 | `50 50` | `55 55` | Nivel 5: 80 % → 85 % |
+
+Otros valores probables, sin confirmar: `01 2C` (300) en los offsets 14 y 42 → "Turn Signal Reset Distance" = 300 m.
+
+**El bloque `223007` cambia entero (128 bytes) al codificar**: es una firma de la codificación. Escribir codificación exige generar esa firma; mientras no se sepa cómo, la app solo lee.

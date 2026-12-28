@@ -40,12 +40,26 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/nando_bmw.jks"
 
+      - name: Recuperar clave de subida de Google Play
+        env:
+          PLAY_KEYSTORE_BASE64: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$PLAY_KEYSTORE_BASE64" ]; then
+            echo "$PLAY_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/play_upload.jks"
+          else
+            echo "::warning::Sin PLAY_KEYSTORE_BASE64: el AAB de Play se firma con el keystore de GitHub"
+          fi
+
       - name: Compilar APK
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/nando_bmw.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          PLAY_KEYSTORE_PATH: ${{ runner.temp }}/play_upload.jks
+          PLAY_KEYSTORE_PASSWORD: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.PLAY_KEY_PASSWORD }}
           APTABASE_KEY: ${{ secrets.APTABASE_KEY }}
           STATS_URL: ${{ secrets.STATS_URL }}
           STATS_TOKEN: ${{ secrets.STATS_TOKEN }}

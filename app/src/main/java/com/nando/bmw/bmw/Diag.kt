@@ -31,6 +31,7 @@ data class EcuState(
     val date: String? = null,        // F18B
     val serial: String? = null,      // F18C
     val dtcs: List<Dtc>? = null,
+    val config: List<ConfigItem>? = null,
 )
 
 data class LiveValue(val name: String, val unit: String, val value: Double?, val decimals: Int)
@@ -144,7 +145,7 @@ object Diag {
                             idHex = id.hex(),
                             supplier = u.readDid(0xF18A)?.let { supplierName(it) },
                             date = u.readDid(0xF18B)?.let { bcdDate(it) },
-                            serial = u.readDid(0xF18C)?.let { printable(it) ?: it.hex() },
+                            serial = u.readDid(0xF18C)?.let { printable(it) },
                             dtcs = u.readDtcs(),
                         )
                         ecus += st
@@ -200,6 +201,23 @@ object Diag {
                 }
                 Stats.track("averias_borradas", mapOf("ecu" to "%02X".format(address), "ok" to (r is UdsResult.Ok).toString()))
                 onDone(msg)
+            }
+        }
+    }
+
+    /** Lee y muestra la codificación de una centralita (nunca escribe). */
+    fun readConfig(address: Int) {
+        val u = uds ?: return
+        val reader = ecus.firstOrNull { it.def.address == address }?.def?.config ?: return
+        stopLive()
+        scope.launch {
+            busy.withLock {
+                status = "Leyendo configuración…"
+                u.selectEcu(address)
+                val data = u.readDid(reader.did)
+                val items = data?.let { reader.parse(it) }
+                replaceEcu(address) { it.copy(config = items ?: emptyList()) }
+                status = if (items.isNullOrEmpty()) "No se pudo interpretar la configuración" else "Configuración leída"
             }
         }
     }

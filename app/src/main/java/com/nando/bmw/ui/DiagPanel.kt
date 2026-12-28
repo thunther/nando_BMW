@@ -152,7 +152,9 @@ fun DiagPanel(withBtPermission: (() -> Unit) -> Unit) {
         }
 
         // ── Centralitas ──
-        Diag.ecus.filter { it.present }.forEach { ecu -> EcuCard(ecu, onClear = { confirmClear = ecu }) }
+        Diag.ecus.filter { it.present }.forEach { ecu ->
+            EcuCard(ecu, onClear = { confirmClear = ecu }, onReadConfig = { Diag.readConfig(ecu.def.address) })
+        }
         val absent = Diag.ecus.filter { !it.present }
         if (absent.isNotEmpty()) {
             Text(
@@ -191,7 +193,7 @@ fun DiagPanel(withBtPermission: (() -> Unit) -> Unit) {
 }
 
 @Composable
-private fun EcuCard(ecu: EcuState, onClear: () -> Unit) {
+private fun EcuCard(ecu: EcuState, onClear: () -> Unit, onReadConfig: () -> Unit) {
     Section {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(ecu.def.name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
@@ -230,6 +232,26 @@ private fun EcuCard(ecu: EcuState, onClear: () -> Unit) {
                     onClick = onClear,
                     colors = ButtonDefaults.buttonColors(containerColor = NbColors.Rojo, contentColor = NbColors.Texto),
                 ) { Text("Borrar averías") }
+            }
+        }
+        // Configuración (solo lectura)
+        if (ecu.def.config != null) {
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = NbColors.Pista)
+            Spacer(Modifier.height(4.dp))
+            val cfg = ecu.config
+            if (cfg == null) {
+                TextButton(onClick = onReadConfig) { Text("Ver configuración", color = NbColors.Ambar) }
+            } else if (cfg.isEmpty()) {
+                Text("Configuración no reconocida en este modelo", color = NbColors.TextoSec, fontSize = 12.sp)
+            } else {
+                Text("Configuración (solo lectura)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                cfg.forEach { item ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text(item.label, Modifier.weight(1f), color = NbColors.TextoSec, fontSize = 13.sp)
+                        Text(item.value, color = NbColors.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }

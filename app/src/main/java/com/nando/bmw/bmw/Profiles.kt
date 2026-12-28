@@ -1,7 +1,18 @@
 package com.nando.bmw.bmw
 
+/** Un ajuste de codificación leído de una centralita (solo lectura). */
+data class ConfigItem(val label: String, val value: String)
+
+/** Bloque de codificación que la app sabe interpretar. */
+data class ConfigReader(val did: Int, val parse: (ByteArray) -> List<ConfigItem>)
+
 /** Centralita conocida de un modelo. */
-data class EcuDef(val address: Int, val shortName: String, val name: String)
+data class EcuDef(
+    val address: Int,
+    val shortName: String,
+    val name: String,
+    val config: ConfigReader? = null,
+)
 
 /** Parámetro en vivo dentro de un bloque leído con 22 + DID. */
 data class LiveParam(
@@ -38,7 +49,7 @@ object Profiles {
             EcuDef(0x40, "SLZ", "Keyless (sin llave)"),
             EcuDef(0x60, "KOMBI", "Cuadro de instrumentos (KOMBI)"),
             EcuDef(0x61, "TPM", "Módulo telemático 4G (TPM)"),
-            EcuDef(0x72, "BCO", "Body-Controller Light"),
+            EcuDef(0x72, "BCO", "Body-Controller Light", config = ConfigReader(0x3001, Coding::bcoK83)),
         ),
         live = listOf(
             LiveBlock(
@@ -84,7 +95,35 @@ object DtcTexts {
     private val map = mapOf(
         0x80402B to "Bloqueo eléctrico del manillar",
     )
-    fun text(code: Int): String = map[code] ?: "Avería desconocida"
+    fun text(code: Int): String = map[code] ?: when (code shr 16) {
+        // En BMW, el rango E1xxxx corresponde a averías de comunicación por el bus
+        0xE1 -> "Comunicación CAN: falta o falla un mensaje de otra centralita"
+        else -> "Avería desconocida"
+    }
+}
+
+/**
+ * Interpretación de bloques de codificación (solo lectura).
+ * Descifrado comparando el Body-Controller con 3 y con 5 niveles de puños (logs del 19/12 y 28/12/2026).
+ */
+object Coding {
+    /** Body-Controller Light de la K83, bloque 22 3001 (datos sin 62 + DID). */
+    fun bcoK83(d: ByteArray): List<ConfigItem> {
+        if (d.size < 80) return emptyList()
+        fun u8(i: Int) = d[i].toInt() and 0xFF
+        val steps = u8(69)
+        if (steps !in 1..5) return emptyList()
+        val items = mutableListOf(ConfigItem("Puños calefactables: niveles", "$steps"))
+        for (i in 0 until steps) {
+            val left = u8(70 + 2 * i)
+            val right = u8(71 + 2 * i)
+            items += ConfigItem(
+                "Puños, nivel ${i + 1}",
+                if (left == right) "$left %" else "izq. $left % · der. $right %",
+            )
+        }
+        return items
+    }
 }
 
 /** Extrae y convierte un parámetro de los datos de un bloque. */
