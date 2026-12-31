@@ -2,6 +2,8 @@ package com.nando.bmw.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -156,6 +158,26 @@ fun MainScreen(
 
         Text("Versión $versionName", color = NbColors.TextoSec, fontSize = 12.sp,
             style = MaterialTheme.typography.bodySmall)
+
+        // Firma del autor, igual que en nando_OBD2
+        val uriHandler = LocalUriHandler.current
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 16.dp)
+                .clickable { uriHandler.openUri("https://www.tiktok.com/@nandoagar") },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Creado por Nando", color = NbColors.TextoSec, fontSize = 13.sp)
+            Text(
+                buildAnnotatedString {
+                    append("Sígueme en TikTok ")
+                    withStyle(SpanStyle(color = NbColors.Ambar, fontWeight = FontWeight.Bold)) { append("@nandoagar") }
+                },
+                fontSize = 13.sp,
+                color = NbColors.TextoSec,
+            )
+        }
     }
 
     if (showStatsNotice) {

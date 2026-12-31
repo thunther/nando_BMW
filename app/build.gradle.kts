@@ -5,8 +5,16 @@ plugins {
 
 // ── Versión ────────────────────────────────────────────────────────────────
 // En GitHub Actions la versión sale de la etiqueta (v1.2.3 → 1.2.3).
-// En local se usa 0.1.0 salvo que pases -PappVersionName=x.y.z
-val appVersionName: String = providers.gradleProperty("appVersionName").orNull ?: "0.1.0"
+// En local se usa la última etiqueta de git (o 0.1.0 si no hay)
+// Sin -PappVersionName (compilación en Android Studio) se usa la última etiqueta de git,
+// para que el versionCode local nunca repita uno ya subido a Google Play.
+val gitTagVersion: String? = try {
+    providers.exec {
+        commandLine("git", "describe", "--tags", "--abbrev=0")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().removePrefix("v").ifEmpty { null }
+} catch (e: Exception) { null }
+val appVersionName: String = providers.gradleProperty("appVersionName").orNull ?: gitTagVersion ?: "0.1.0"
 val appVersionCode: Int = appVersionName.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
     .let { p -> (p.getOrElse(0) { 0 } * 10000) + (p.getOrElse(1) { 0 } * 100) + p.getOrElse(2) { 0 } }
     .coerceAtLeast(1)
