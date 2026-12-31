@@ -121,3 +121,53 @@ Comparando el log del 19/12 (3 niveles) con el del 28/12 (5 niveles), solo cambi
 Otros valores probables, sin confirmar: `01 2C` (300) en los offsets 14 y 42 → "Turn Signal Reset Distance" = 300 m.
 
 **El bloque `223007` cambia entero (128 bytes) al codificar**: es una firma de la codificación. Escribir codificación exige generar esa firma; mientras no se sepa cómo, la app solo lee.
+
+## 7. Log del 31/12/2026: codificación real con BimmerCode y datos de EOBD Facile
+
+### Escritura de codificación en el Body-Controller (0x72), puño nivel 1: 35 % → 30 %
+
+Secuencia completa que usa BimmerCode:
+
+| Paso | Petición | Respuesta | Qué hace |
+|---|---|---|---|
+| 1 | `1003` | `5003…` | Sesión extendida |
+| 2 | `1041` | `5041…` | Sesión de codificación de BMW |
+| 3 | `2701FFFFFFFF` | `6701` + semilla | Pide semilla de seguridad |
+| 4 | `2702` + 128 bytes | `6702` | Clave firmada (asimétrica, 128 bytes) |
+| 5 | `2E3000` … `2E3006` | `6E30xx` | Escribe los bloques de codificación |
+| 6 | `2E3007` + 128 bytes | `6E3007` | Firma de la codificación |
+| 7 | `31010F01` | `7F3178` → `71010F0100` | Rutina de comprobación y activación |
+| 8 | `2E37FE` + `6M60705` (ASCII) | `6E37FE` | Marca de la codificación |
+| 9 | `1101` | `5101` | Reinicio de la centralita |
+| 10 | `14FFFFFF` a la dirección funcional `0xDF` | `54` | Borra las averías que deja el reinicio |
+
+Tras la escritura, en `2E3001` el offset 69 sigue en `05` y los offsets 70–71 pasan a `1E 1E` (30 %). La tabla de la sección 6 queda confirmada también al escribir.
+
+**Conclusión:** tanto la clave de seguridad (paso 4) como la firma (paso 6) son de 128 bytes y salen de una clave privada que tiene BimmerCode. Sin ella, la centralita rechaza la escritura. nando_BMW sigue siendo de **solo lectura** para la codificación.
+
+### Identificación (MotoScan)
+
+| Dir. | Nombre MotoScan | F150 | Fabricante | Fecha |
+|---|---|---|---|---|
+| 0x12 | DME Bosch ME17.2.42 BMS-O | 0F8B50 | Bosch | 28.11.2025 |
+| 0x39 | Semiaktives Fahrwerk | 0F8500 | Temic | 07.11.2025 |
+| 0x40 | Schlüsselloses Zugangssystem 3 | 0F8650 | Huf | 07.11.2025 |
+| 0x60 | KOMBI | 0F9082 | — | — |
+| 0x72 | Body-Controller | 0F8A10 | — | — |
+
+MotoScan también prueba 0x0E, 0x15, 0x20 y 0x63; ninguna responde. Su lista incluye AUDIO, OBC, DWA, RDC y FSA, pero en esta moto no están.
+
+### Datos en vivo del motor (0x12), comparados con EOBD Facile
+
+| DID | Offset | Dato | Conversión | Comprobación |
+|---|---|---|---|---|
+| 6400 | 0 / 4 | Aire de admisión / refrigerante | ×0,05 °C | 25,65 / 45,65 °C ✔ |
+| 6402 | 0 | Presión ambiente | ÷25,6 mbar | `61FB` → 979,8 ✔ (979,99) |
+| 6404 | 0, 2, 4 | Batería, grupo 1, grupo 2 | mV | 11,9 V ✔ |
+| 6404 | 8 | Bomba de combustible | mV | `076D` = 1,901 V ✔ exacto |
+| 6404 | 32 | Sonda lambda 1 | mV | 3,38 V (EOBD 3,362) ✔ |
+| 6410 | 0 / 6 | Mariposa sensor 1 / 2 | ×0,01 % | `09B2` = 24,82 % / `0EED` = 38,21 % ✔ |
+| 64D1 | 0 / 2 | Adaptación acelerador sup. / inf. | ×0,01 % | 80,18 / 18,57 % ✔ exacto |
+| 6431 | 0 / 2 | Adaptación mariposa sup. / inf. | ×0,01 % | 88,66 / 11,33 % ✔ exacto |
+
+Sin identificar todavía: presión de combustible (4327,4 mbar, probablemente en `6402`), inclinación (0,57°, probablemente en `6412`) y tamaño de neumático (−1,6 mm, `6494`?). Con el motor parado no se pueden comprobar las rpm, el encendido ni la inyección. También responden `6403`, `6428`, `6492` y `6493` (todo ceros con el motor parado); `6411`, `6426` y `641D` dan `7F2231`.
