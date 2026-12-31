@@ -65,6 +65,43 @@ object Profiles {
                     LiveParam("Temperatura aceite (por confirmar)", "°C", 12, signed = true, convert = { it * 0.05 }, decimals = 0),
                 ),
             ),
+            // Bloques siguientes descifrados comparando el log del 31/12/2026 con las pantallas de EOBD Facile.
+            LiveBlock(
+                ecu = 0x12, did = 0x6404,
+                params = listOf(
+                    // Tensiones en milivoltios (EOBD: batería 11,866 V, bomba 1,901 V, sonda 1 3,362 V)
+                    LiveParam("Tensión de batería", "V", 0, convert = { it * 0.001 }, decimals = 2, invalidRaw = 0xFFFF),
+                    LiveParam("Bomba de combustible", "V", 8, convert = { it * 0.001 }, decimals = 2, invalidRaw = 0xFFFF),
+                    LiveParam("Sonda lambda 1", "V", 32, convert = { it * 0.001 }, decimals = 2, invalidRaw = 0xFFFF),
+                ),
+            ),
+            LiveBlock(
+                ecu = 0x12, did = 0x6402,
+                params = listOf(
+                    LiveParam("Presión ambiente", "mbar", 0, convert = { it / 25.6 }, decimals = 0, invalidRaw = 0xFFFF),
+                ),
+            ),
+            LiveBlock(
+                ecu = 0x12, did = 0x6410,
+                params = listOf(
+                    LiveParam("Mariposa, sensor 1", "%", 0, convert = { it * 0.01 }, decimals = 1, invalidRaw = 0xFFFF),
+                    LiveParam("Mariposa, sensor 2", "%", 6, convert = { it * 0.01 }, decimals = 1, invalidRaw = 0xFFFF),
+                ),
+            ),
+            LiveBlock(
+                ecu = 0x12, did = 0x64D1,
+                params = listOf(
+                    LiveParam("Adaptación acelerador, tope superior", "%", 0, convert = { it * 0.01 }, decimals = 2, invalidRaw = 0xFFFF),
+                    LiveParam("Adaptación acelerador, tope inferior", "%", 2, convert = { it * 0.01 }, decimals = 2, invalidRaw = 0xFFFF),
+                ),
+            ),
+            LiveBlock(
+                ecu = 0x12, did = 0x6431,
+                params = listOf(
+                    LiveParam("Adaptación mariposa, tope superior", "%", 0, convert = { it * 0.01 }, decimals = 2, invalidRaw = 0xFFFF),
+                    LiveParam("Adaptación mariposa, tope inferior", "%", 2, convert = { it * 0.01 }, decimals = 2, invalidRaw = 0xFFFF),
+                ),
+            ),
         ),
     )
 

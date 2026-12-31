@@ -222,21 +222,30 @@ object Diag {
         }
     }
 
-    /** Lectura continua de los bloques en vivo del perfil. */
-    fun startLive() {
+    /** ¿Tiene esta centralita bloques de datos en vivo en el perfil? */
+    fun hasLive(address: Int): Boolean = profile.live.any { it.ecu == address }
+
+    /** Lectura continua de los bloques en vivo de una centralita. */
+    fun startLive(address: Int) {
         val u = uds ?: return
         if (liveJob?.isActive == true) return
+        live.clear(); liveRaw = null
+        val blocks = profile.live.filter { it.ecu == address }
+        if (blocks.isEmpty()) return
         liveJob = scope.launch {
             busy.withLock {
                 var selected: Int? = null
                 while (isActive) {
-                    for (block in profile.live) {
+                    val values = mutableListOf<LiveValue>()
+                    val raws = mutableListOf<String>()
+                    for (block in blocks) {
                         if (selected != block.ecu) { u.selectEcu(block.ecu); selected = block.ecu }
                         val data = u.readDid(block.did) ?: continue
-                        liveRaw = data.hex().chunked(4).joinToString(" ")
-                        val values = block.params.map { LiveValue(it.name, it.unit, it.decode(data), it.decimals) }
-                        live.clear(); live.addAll(values)
+                        raws += "%04X: ".format(block.did) + data.hex().chunked(4).joinToString(" ")
+                        values += block.params.map { LiveValue(it.name, it.unit, it.decode(data), it.decimals) }
                     }
+                    live.clear(); live.addAll(values)
+                    liveRaw = raws.joinToString("\n").ifEmpty { null }
                     delay(250)
                 }
             }

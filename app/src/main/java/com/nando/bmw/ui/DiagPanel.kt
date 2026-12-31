@@ -1,6 +1,9 @@
 package com.nando.bmw.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -46,15 +52,16 @@ private fun Section(content: @Composable () -> Unit) {
 }
 
 /**
- * Panel de diagnosis: conexión con la interfaz, escaneo de centralitas,
- * averías (leer y borrar) y datos en vivo.
+ * Panel de diagnosis con navegación tipo MotoScan:
+ *   conexión → lista de centralitas → funciones de una centralita.
  * [withBtPermission] pide los permisos de Bluetooth y luego ejecuta la acción.
  */
 @Composable
 fun DiagPanel(withBtPermission: (() -> Unit) -> Unit) {
     val context = LocalContext.current
     var devices by remember { mutableStateOf<List<ObdDevice>?>(null) }
-    var showLive by remember { mutableStateOf(false) }
+    // Dirección de la centralita abierta; null = lista de centralitas.
+    var openAddr by remember { mutableStateOf<Int?>(null) }
     var confirmClear by remember { mutableStateOf<EcuState?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -100,67 +107,23 @@ fun DiagPanel(withBtPermission: (() -> Unit) -> Unit) {
                     )
                     id?.vin?.let { Text("Bastidor: $it", color = NbColors.TextoSec, fontSize = 13.sp, fontFamily = FontFamily.Monospace) }
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { showLive = false; Diag.scan() }, enabled = !Diag.scanning) { Text("Escanear") }
-                        OutlinedButton(onClick = {
-                            showLive = !showLive
-                            if (showLive) Diag.startLive() else Diag.stopLive()
-                        }, enabled = !Diag.scanning) { Text(if (showLive) "Parar en vivo" else "En vivo") }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { showLive = false; Diag.scan(extended = true) }, enabled = !Diag.scanning) {
-                            Text("Escaneo ampliado", color = NbColors.TextoSec)
-                        }
-                        TextButton(onClick = { showLive = false; Diag.disconnect() }) { Text("Desconectar", color = NbColors.Rojo) }
-                    }
-                }
-            }
-            Diag.status?.takeIf { Diag.conn == ConnState.CONNECTED }?.let {
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (Diag.scanning) {
-                        CircularProgressIndicator(Modifier.size(16.dp), color = NbColors.Ambar, strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(it, color = NbColors.TextoSec, fontSize = 13.sp)
+                    TextButton(onClick = { openAddr = null; Diag.disconnect() }) { Text("Desconectar", color = NbColors.Rojo) }
                 }
             }
             Diag.error?.let { Text(it, color = NbColors.Rojo, fontSize = 13.sp) }
         }
 
-        // ── Datos en vivo ──
-        if (showLive && Diag.conn == ConnState.CONNECTED) {
-            Section {
-                Text("En vivo · Motor", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                if (Diag.live.isEmpty()) Text("Leyendo…", color = NbColors.TextoSec)
-                Diag.live.forEach { v ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(v.name, Modifier.weight(1f), color = NbColors.TextoSec, fontSize = 14.sp)
-                        Text(
-                            v.value?.let { "%.${v.decimals}f %s".format(it, v.unit) } ?: "—",
-                            fontWeight = FontWeight.Bold, color = NbColors.Ambar, fontSize = 16.sp,
-                        )
-                    }
-                }
-                Diag.liveRaw?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text("Bloque 6400 (para descifrar el resto):", color = NbColors.TextoSec, fontSize = 11.sp)
-                    Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = NbColors.Texto)
-                }
+        if (Diag.conn == ConnState.CONNECTED) {
+            val open = openAddr?.let { a -> Diag.ecus.firstOrNull { it.def.address == a && it.present } }
+            if (open == null) {
+                EcuListView(onOpen = { openAddr = it })
+            } else {
+                EcuDetailView(
+                    ecu = open,
+                    onBack = { Diag.stopLive(); openAddr = null },
+                    onClear = { confirmClear = open },
+                )
             }
-        }
-
-        // ── Centralitas ──
-        Diag.ecus.filter { it.present }.forEach { ecu ->
-            EcuCard(ecu, onClear = { confirmClear = ecu }, onReadConfig = { Diag.readConfig(ecu.def.address) })
-        }
-        val absent = Diag.ecus.filter { !it.present }
-        if (absent.isNotEmpty()) {
-            Text(
-                "Sin respuesta: " + absent.joinToString { "0x%02X".format(it.def.address) },
-                color = NbColors.TextoSec, fontSize = 12.sp,
-            )
         }
     }
 
@@ -192,23 +155,110 @@ fun DiagPanel(withBtPermission: (() -> Unit) -> Unit) {
     }
 }
 
+/** Primera pantalla: escaneo y lista de centralitas detectadas. */
 @Composable
-private fun EcuCard(ecu: EcuState, onClear: () -> Unit, onReadConfig: () -> Unit) {
+private fun EcuListView(onOpen: (Int) -> Unit) {
     Section {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(ecu.def.name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
-            Text("0x%02X".format(ecu.def.address), color = NbColors.TextoSec, fontSize = 12.sp)
+            Text("Unidades de control", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            if (Diag.scanning) CircularProgressIndicator(Modifier.size(18.dp), color = NbColors.Ambar, strokeWidth = 2.dp)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { Diag.scan() }, enabled = !Diag.scanning) { Text("Escanear") }
+            OutlinedButton(onClick = { Diag.scan(extended = true) }, enabled = !Diag.scanning) {
+                Text("Escaneo ampliado")
+            }
+        }
+        Diag.status?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = NbColors.TextoSec, fontSize = 13.sp)
+        }
+
+        val present = Diag.ecus.filter { it.present }
+        if (present.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            present.forEach { ecu ->
+                HorizontalDivider(color = NbColors.Pista)
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(ecu.def.address) }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(ecu.def.name, fontSize = 15.sp)
+                        Text("0x%02X".format(ecu.def.address), color = NbColors.TextoSec, fontSize = 11.sp)
+                    }
+                    DtcBadge(ecu.dtcs?.size)
+                    Spacer(Modifier.width(8.dp))
+                    Text("›", color = NbColors.TextoSec, fontSize = 20.sp)
+                }
+            }
+            val absent = Diag.ecus.filter { !it.present }
+            if (absent.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Sin respuesta: " + absent.joinToString { "0x%02X".format(it.def.address) },
+                    color = NbColors.TextoSec, fontSize = 12.sp,
+                )
+            }
+        }
+    }
+}
+
+/** Cuenta de averías como una pastilla de color. */
+@Composable
+private fun DtcBadge(count: Int?) {
+    val (bg, txt) = when {
+        count == null -> NbColors.Pista to "?"
+        count == 0 -> NbColors.Ok to "OK"
+        else -> NbColors.Rojo to "$count"
+    }
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(bg)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(txt, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+}
+
+/** Segunda pantalla: funciones de una centralita concreta. */
+@Composable
+private fun EcuDetailView(ecu: EcuState, onBack: () -> Unit, onClear: () -> Unit) {
+    var showLive by remember(ecu.def.address) { mutableStateOf(false) }
+    var showConfig by remember(ecu.def.address) { mutableStateOf(false) }
+
+    Section {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                Text("‹ Centralitas", color = NbColors.Ambar, fontSize = 14.sp)
+            }
         }
         Spacer(Modifier.height(4.dp))
-        listOfNotNull(
-            ecu.idHex?.let { "ID $it" },
-            ecu.supplier,
-            ecu.date?.let { "Fab. $it" },
-            ecu.serial?.let { "S/N $it" },
-        ).joinToString(" · ").let { Text(it, color = NbColors.TextoSec, fontSize = 12.sp) }
-        Spacer(Modifier.height(8.dp))
+        Text(ecu.def.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text("0x%02X".format(ecu.def.address), color = NbColors.TextoSec, fontSize = 12.sp)
+
+        // ── Identificación ──
+        Spacer(Modifier.height(10.dp))
+        Text("Identificación", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Spacer(Modifier.height(4.dp))
+        IdRow("ID (F150)", ecu.idHex)
+        IdRow("Fabricante", ecu.supplier)
+        IdRow("Fecha fabricación", ecu.date)
+        IdRow("Nº de serie", ecu.serial)
+
+        // ── Averías ──
+        Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = NbColors.Pista)
         Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Averías", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            TextButton(onClick = { Diag.refreshDtcs(ecu.def.address) }, enabled = !Diag.scanning) {
+                Text("Releer", color = NbColors.Ambar, fontSize = 13.sp)
+            }
+        }
         val dtcs = ecu.dtcs
         when {
             dtcs == null -> Text("No se pudieron leer las averías", color = NbColors.TextoSec, fontSize = 13.sp)
@@ -234,19 +284,57 @@ private fun EcuCard(ecu: EcuState, onClear: () -> Unit, onReadConfig: () -> Unit
                 ) { Text("Borrar averías") }
             }
         }
-        // Configuración (solo lectura)
-        if (ecu.def.config != null) {
-            Spacer(Modifier.height(8.dp))
+
+        // ── Datos en vivo (solo si el perfil los tiene para esta centralita) ──
+        if (Diag.hasLive(ecu.def.address)) {
+            Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = NbColors.Pista)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Datos en tiempo real", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                OutlinedButton(onClick = {
+                    showLive = !showLive
+                    if (showLive) Diag.startLive(ecu.def.address) else Diag.stopLive()
+                }) { Text(if (showLive) "Parar" else "Iniciar") }
+            }
+            if (showLive) {
+                Spacer(Modifier.height(6.dp))
+                if (Diag.live.isEmpty()) Text("Leyendo…", color = NbColors.TextoSec)
+                Diag.live.forEach { v ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(v.name, Modifier.weight(1f), color = NbColors.TextoSec, fontSize = 14.sp)
+                        Text(
+                            v.value?.let { "%.${v.decimals}f %s".format(it, v.unit) } ?: "—",
+                            fontWeight = FontWeight.Bold, color = NbColors.Ambar, fontSize = 16.sp,
+                        )
+                    }
+                }
+                Diag.liveRaw?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Bloques en bruto (para descifrar el resto):", color = NbColors.TextoSec, fontSize = 11.sp)
+                    Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = NbColors.Texto)
+                }
+            }
+        }
+
+        // ── Configuración (solo lectura) ──
+        if (ecu.def.config != null) {
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = NbColors.Pista)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Configuración", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TextButton(onClick = {
+                    showConfig = true
+                    if (ecu.config == null) Diag.readConfig(ecu.def.address)
+                }) { Text("Leer", color = NbColors.Ambar, fontSize = 13.sp) }
+            }
             val cfg = ecu.config
-            if (cfg == null) {
-                TextButton(onClick = onReadConfig) { Text("Ver configuración", color = NbColors.Ambar) }
-            } else if (cfg.isEmpty()) {
-                Text("Configuración no reconocida en este modelo", color = NbColors.TextoSec, fontSize = 12.sp)
-            } else {
-                Text("Configuración (solo lectura)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                cfg.forEach { item ->
+            when {
+                !showConfig && cfg == null -> Text("Solo lectura. Pulsa «Leer».", color = NbColors.TextoSec, fontSize = 12.sp)
+                cfg == null -> Text("Leyendo…", color = NbColors.TextoSec, fontSize = 13.sp)
+                cfg.isEmpty() -> Text("Configuración no reconocida en este modelo", color = NbColors.TextoSec, fontSize = 12.sp)
+                else -> cfg.forEach { item ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                         Text(item.label, Modifier.weight(1f), color = NbColors.TextoSec, fontSize = 13.sp)
                         Text(item.value, color = NbColors.Texto, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -254,5 +342,14 @@ private fun EcuCard(ecu: EcuState, onClear: () -> Unit, onReadConfig: () -> Unit
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun IdRow(label: String, value: String?) {
+    if (value == null) return
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, Modifier.weight(1f), color = NbColors.TextoSec, fontSize = 13.sp)
+        Text(value, color = NbColors.Texto, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
     }
 }
